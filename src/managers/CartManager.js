@@ -1,58 +1,86 @@
-const fs = require('fs').promises;
-const path = require('path');
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const cartProductSchema = new Schema({
+  product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+  quantity: { type: Number, default: 1 }
+}, { _id: false });
+
+const cartSchema = new Schema({
+  products: { type: [cartProductSchema], default: [] }
+}, { timestamps: true });
+
+const CartModel = mongoose.models.Cart || mongoose.model('Cart', cartSchema);
 
 class CartManager {
-  constructor(filename = 'data/carts.json') {
-    this.path = path.resolve(filename);
-  }
-
-  async _readFile() {
-    try {
-      const content = await fs.readFile(this.path, 'utf8');
-      return JSON.parse(content || '[]');
-    } catch (err) {
-      if (err.code === 'ENOENT') return [];
-      throw err;
-    }
-  }
-
-  async _writeFile(data) {
-    await fs.mkdir(path.dirname(this.path), { recursive: true });
-    await fs.writeFile(this.path, JSON.stringify(data, null, 2));
-  }
-
-  _generateId() {
-    return `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  constructor() {
   }
 
   async createCart() {
-    const carts = await this._readFile();
-    const newCart = { id: this._generateId(), products: [] };
-    carts.push(newCart);
-    await this._writeFile(carts);
-    return newCart;
+    const newCart = await CartModel.create({ products: [] });
+    return newCart.toObject();
   }
 
   async getCartById(id) {
-    const carts = await this._readFile();
-    return carts.find(c => String(c.id) === String(id)) || null;
+    if (!id) return null;
+    return await CartModel.findById(id).populate('products.product').lean();
   }
 
   async addProductToCart(cartId, productId) {
-    const carts = await this._readFile();
-    const cartIdx = carts.findIndex(c => String(c.id) === String(cartId));
-    if (cartIdx === -1) return null;
-    const cart = carts[cartIdx];
-    const prodIdx = cart.products.findIndex(p => String(p.product) === String(productId));
-    if (prodIdx === -1) {
-      cart.products.push({ product: String(productId), quantity: 1 });
+    const cart = await CartModel.findById(cartId);
+    if (!cart) return null;
+
+    const existing = cart.products.find(p => String(p.product) === String(productId));
+    if (existing) {
+      existing.quantity = Number(existing.quantity || 0) + 1;
     } else {
-      cart.products[prodIdx].quantity = Number(cart.products[prodIdx].quantity || 0) + 1;
+      cart.products.push({ product: productId, quantity: 1 });
     }
-    carts[cartIdx] = cart;
-    await this._writeFile(carts);
-    return cart;
+    await cart.save();
+    return await CartModel.findById(cartId).populate('products.product').lean();
+  }
+
+  async updateCartProducts(cartId, productsArray) {
+    const cart = await CartModel.findById(cartId);
+    if (!cart) return null;
+
+    cart.products = (productsArray || []).map(p => ({
+      product: p.product,
+      quantity: Number(p.quantity || 1)
+    }));
+    await cart.save();
+    return await CartModel.findById(cartId).populate('products.product').lean();
+  }
+
+  async updateProductQuantity(cartId, productId, quantity) {
+    const cart = await CartModel.findById(cartId);
+    if (!cart) return null;
+
+    const prod = cart.products.find(p => String(p.product) === String(productId));
+    if (!prod) return null;
+
+    prod.quantity = Number(quantity);
+    await cart.save();
+    return await CartModel.findById(cartId).populate('products.product').lean();
+  }
+
+  async deleteProductFromCart(cartId, productId) {
+    const cart = await CartModel.findById(cartId);
+    if (!cart) return null;
+
+    cart.products = cart.products.filter(p => String(p.product) !== String(productId));
+    await cart.save();
+    return await CartModel.findById(cartId).populate('products.product').lean();
+  }
+
+  async emptyCart(cartId) {
+    const cart = await CartModel.findById(cartId);
+    if (!cart) return null;
+    cart.products = [];
+    await cart.save();
+    return await CartModel.findById(cartId).lean();
   }
 }
 
 module.exports = CartManager;
+

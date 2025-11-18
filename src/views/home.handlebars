@@ -1,6 +1,50 @@
 <h1>Lista de productos</h1>
+
 <ul>
   {{#each products}}
-    <li><strong>{{this.title}}</strong> — ${{this.price}}</li>
+    <li class="product">
+      <strong>{{this.title}}</strong> — ${{this.price}} <br/>
+      <small>Categoría: {{this.category}} — Stock: {{this.stock}}</small>
+      <div class="actions">
+        <a href="/products/{{this._id}}">Ver detalle</a>
+        <button onclick="addToCart('{{this._id}}')">Agregar al carrito</button>
+      </div>
+    </li>
   {{/each}}
 </ul>
+
+<div class="pagination">
+  {{#if hasPrevPage}}
+    <a href="{{prevLink}}">Anterior</a>
+  {{/if}}
+
+  Página {{page}} de {{totalPages}}
+
+  {{#if hasNextPage}}
+    <a href="{{nextLink}}">Siguiente</a>
+  {{/if}}
+</div>
+
+<script>
+  async function addToCart(pid) {
+    // Crea o usa un carrito por defecto? Aquí intentamos llamar al endpoint que agrega al carrito.
+    // Para pruebas locales: reemplazar 'TU_CART_ID' por un id real de carrito obtenido de la DB.
+    const cartId = localStorage.getItem('cartId') || null;
+
+    if (!cartId) {
+      const resCreate = await fetch('/api/carts', { method: 'POST' });
+      const dataCreate = await resCreate.json();
+      if (dataCreate && dataCreate.cart && dataCreate.cart._id) {
+        localStorage.setItem('cartId', dataCreate.cart._id);
+      } else {
+        alert('No se pudo crear carrito');
+        return;
+      }
+    }
+    const cid = localStorage.getItem('cartId');
+    const res = await fetch(`/api/carts/${cid}/product/${pid}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.status === 'success') alert('Producto agregado al carrito');
+    else alert('Error agregando producto');
+  }
+</script>

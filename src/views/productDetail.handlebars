@@ -1,0 +1,28 @@
+<h1>{{product.title}}</h1>
+<p>{{product.description}}</p>
+<p>Precio: ${{product.price}}</p>
+<p>Categoría: {{product.category}}</p>
+<p>Stock: {{product.stock}}</p>
+
+<button onclick="addToCart('{{product._id}}')">Agregar al carrito</button>
+
+<script>
+    async function addToCart(pid) {
+        let cid = localStorage.getItem('cartId');
+        if (!cid) {
+            const resCreate = await fetch('/api/carts', { method: 'POST' });
+            const dataCreate = await resCreate.json();
+            if (dataCreate && dataCreate.cart && dataCreate.cart._id) {
+                cid = dataCreate.cart._id;
+                localStorage.setItem('cartId', cid);
+            } else {
+                alert('No se pudo crear carrito');
+                return;
+            }
+        }
+        const res = await fetch(`/api/carts/${cid}/product/${pid}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'success') alert('Producto agregado al carrito');
+        else alert('Error agregando producto');
+    }
+</script>

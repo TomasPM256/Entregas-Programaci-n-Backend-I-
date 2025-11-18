@@ -7,21 +7,24 @@ socket.on("products", (data) => {
   data.forEach((p) => {
     const li = document.createElement("li");
     li.innerHTML = `<strong>${p.title}</strong> — $${p.price} 
-      <button onclick="deleteProduct('${p.id}')">Eliminar</button>`;
+      <button onclick="deleteProduct('${p._id}')">Eliminar</button>`;
     productList.appendChild(li);
   });
 });
 
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const formData = new FormData(form);
-  const obj = Object.fromEntries(formData);
-  obj.price = Number(obj.price);
-  obj.stock = Number(obj.stock);
-  socket.emit("newProduct", obj);
-  form.reset();
-});
+if (form) {
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const formData = new FormData(form);
+    const obj = Object.fromEntries(formData);
+    obj.price = Number(obj.price);
+    obj.stock = Number(obj.stock);
+    socket.emit("newProduct", obj);
+    form.reset();
+  });
+}
 
 function deleteProduct(id) {
   socket.emit("deleteProduct", id);
 }
+
